@@ -99,7 +99,6 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
   <button class="nav-btn" onclick="showPage('input',this)">บันทึกเคส</button>
   <button class="nav-btn" onclick="showPage('cases',this)">รายการเคส</button>
   <button class="nav-btn" onclick="showPage('summary',this)">สรุปรายเดือน</button>
-  <button class="nav-btn" onclick="showPage('yearsummary',this)">สรุปรายปี</button>
   <button class="nav-btn" onclick="showPage('pending',this)">ค้างดำเนินการ</button>
   <button class="nav-btn" onclick="showPage('sapclose',this)">ปิด SAP</button>
   <div style="margin-left:auto;display:flex;align-items:center;gap:4px;">
@@ -177,12 +176,12 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
         <div class="form-group"><label>มาตรฐานเวลา</label>
           <select id="f-std">
             <option value="">-- เลือก --</option>
-            <option value="A">A = (5-30นาที)</option>
-            <option value="B">B = (1-3ชม)</option>
-            <option value="C">C = (3ชม-1วัน)</option>
-            <option value="D">D = (1-7วัน)</option>
-            <option value="E">E = (7-14วัน)</option>
-            <option value="F">F = (1เดือน)</option>
+            <option value="A">A = 5-30 นาที</option>
+            <option value="B">B = 1-3 ชม.</option>
+            <option value="C">C = 3 ชม. - 1 วัน</option>
+            <option value="D">D = 1-7 วัน</option>
+            <option value="E">E = 7-14 วัน</option>
+            <option value="F">F = 1 เดือน</option>
           </select>
         </div>
         <div class="form-group"><label>เวลาอนุมัติการซ่อม</label><input type="time" id="f-approve-time"></div>
@@ -195,7 +194,6 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
         <div class="form-group full"><label>บริเวณ / สถานที่</label><input type="text" id="f-location" placeholder="ทิศเหนือ หน้าสุขาชาย-หญิง"></div>
         <div class="form-group full"><label>ปัญหาหน้างาน</label><input type="text" id="f-problem" placeholder="หลอดไฟยาวดับ 1 หลอด"></div>
         <div class="form-group full"><label>การแก้ไข</label><input type="text" id="f-solution" placeholder="เปลี่ยนหลอด LED T8 18W 6500K"></div>
-        <div class="form-group full"><label>ปัญหาและอุปสรรคในการทำงาน</label><input type="text" id="f-work-obstacle" placeholder="รอเจ้าหน้าที่ จป. เข้าตรวจเช็ค"></div>
         <div class="form-group"><label>ผู้แจ้ง</label><input type="text" id="f-reporter"></div>
         <div class="form-group"><label>ผู้รับแจ้ง</label><input type="text" id="f-receiver"></div>
         <div class="form-group"><label>ช่างผู้ซ่อม</label><input type="text" id="f-technician"></div>
@@ -265,27 +263,28 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
       <option value="ALL">ทุกพื้นที่</option><option value="MTB">MTB</option><option value="Z2">Z2</option><option value="FZ">FZ</option><option value="SAT1">SAT1</option>
     </select>
     <button class="btn btn-outline btn-sm" onclick="exportMonthlyCSV()">📥 CSV</button>
-    <label style="font-size:12px;color:#555;">การจัดทำรายงาน</label>
-    <select id="report-exceed" style="padding:6px 10px;border:1px solid #ccd4de;border-radius:6px;font-size:13px;font-family:inherit;">
-      <option value="ไม่เกิน" selected>ไม่เกินมาตรฐาน</option>
-      <option value="เกิน">เกินมาตรฐาน</option>
-    </select>
     <button class="btn btn-success btn-sm" onclick="exportMonthlyExcel(event)">📊 Export Excel</button>
+    <button class="btn btn-primary btn-sm" onclick="showKpi12Modal()">📋 Export Excel KPI12</button>
   </div>
   <div id="summary-content"></div>
 </div>
 
-<!-- YEAR SUMMARY -->
-<div id="page-yearsummary" class="page">
-  <div class="date-filter">
-    <label>ปี (พ.ศ.)</label>
-    <select id="year-select" onchange="renderYearSummary()"></select>
-    <label>พื้นที่</label>
-    <select id="year-area" onchange="renderYearSummary()">
-      <option value="ALL">ทุกพื้นที่</option><option value="MTB">MTB</option><option value="Z2">Z2</option><option value="FZ">FZ</option><option value="SAT1">SAT1</option>
-    </select>
+<!-- KPI12 Modal -->
+<div id="kpi12-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:10px;padding:28px 32px;max-width:520px;width:95%;box-shadow:0 8px 32px rgba(0,0,0,.18);">
+    <h3 style="margin:0 0 16px;font-size:1.1rem;">📋 Export Excel KPI12 — เลือกผลการจัดทำรายงาน</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:.93rem;">
+      <thead><tr style="background:#f0f4fa;">
+        <th style="padding:7px 10px;text-align:left;border:1px solid #dde3ec;">รายการ</th>
+        <th style="padding:7px 10px;text-align:center;border:1px solid #dde3ec;width:120px;">ผล</th>
+      </tr></thead>
+      <tbody id="kpi12-items"></tbody>
+    </table>
+    <div style="margin-top:20px;display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('kpi12-modal').style.display='none'">ยกเลิก</button>
+      <button class="btn btn-success btn-sm" id="kpi12-export-btn" onclick="exportMonthlyKpi12(event)">📥 Export</button>
+    </div>
   </div>
-  <div id="yearsummary-content"></div>
 </div>
 
 <!-- PENDING -->
@@ -300,7 +299,6 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
   </div>
   <div id="pending-content"></div>
 </div>
-
 
 <!-- SAP CLOSE -->
 <div id="page-sapclose" class="page">
@@ -471,7 +469,6 @@ function showPage(p, btn) {
     if(p==='dashboard') renderDashboard();
     if(p==='cases') renderCases();
     if(p==='summary') renderSummary();
-    if(p==='yearsummary') renderYearSummary();
     if(p==='pending') renderPending();
     if(p==='sapclose') renderSapClose();
   });
@@ -544,21 +541,12 @@ function kpi2Eff(c) {
   return c.kpi2 || '';
 }
 
-// ดึงจำนวนหลอดจาก solution text: "10หลอด" หรือ "10 หลอด" → 10, ไม่มี → 1
-function getJobCount(solution) {
-  if(!solution) return 1;
-  const m = solution.match(/(\d+)\s*หลอด/);
-  return m ? Math.max(1, parseInt(m[1], 10)) : 1;
-}
-
-function calcKPI2(startTime, closeTime, std, jobCount) {
+function calcKPI2(startTime, closeTime, std) {
   const a = toMin(startTime), b = toMin(closeTime);
   if(a === null || b === null || !std) return null;
   const diff = b >= a ? b - a : b + 1440 - a; // handle overnight
-  const baseLim = {A:30, B:180, C:1440, D:10080, E:20160, F:43200}[std];
-  if(!baseLim) return null;
-  const jc = Math.max(1, parseInt(jobCount) || 1);
-  const lim = baseLim * jc;
+  const lim = {A:30, B:180, C:1440, D:10080, E:20160, F:43200}[std];
+  if(!lim) return null;
   return diff <= lim ? 'pass' : 'fail';
 }
 
@@ -692,26 +680,13 @@ function parseLine() {
     location: locationRaw,
     problem: extractExact('ปัญหาหน้างาน'),
     solution: extractExact('การแก้ไข'),
-    workObstacle: extractExact('ปัญหาและอุปสรรคในการทำงาน'),
     reporter: extract('ผู้แจ้ง'),
     receiver: extract('ผู้รับแจ้ง'),
     technician: extract('ช่างผู้ทำการซ่อม'),
     kpi1: calcKPI1(notifyTime, arriveTime, responseRaw, approveTime),
+    kpi2: calcKPI2(startTime, closeTime, std),
     kpi3: ''
   };
-
-  // ── jobCount: อ้างอิงจาก solution ก่อน (แก้ได้ภายหลัง) ──────
-  const jobCount = getJobCount(c.solution);
-  c.jobCount = jobCount;
-  c.kpi2 = calcKPI2(startTime, closeTime, std, jobCount);
-
-  if(jobCount > 1) {
-    const baseLim = {A:30,B:180,C:1440,D:10080,E:20160,F:43200}[c.std] || 0;
-    window._stdUpgradeInfo = `💡 พบ ${jobCount} หลอด → มาตรฐาน ${c.std} (${baseLim}นาที) × ${jobCount} = ${baseLim*jobCount}นาที → คำนวณ KPI2 จาก ${baseLim*jobCount}นาที`;
-  } else {
-    window._stdUpgradeInfo = null;
-  }
-
   window._pendingCase = c;
 
   // ── ตรวจสอบความผิดปกติของข้อมูลที่ parse ได้ ──────────
@@ -737,18 +712,14 @@ function parseLine() {
     'ถึงหน้างาน': c.arriveTime, 'เริ่มแก้ไข': c.startTime, 'ปิดงาน': c.closeTime,
     'มาตรฐาน': c.std, 'บริเวณ': c.location,
     'ปัญหา': c.problem, 'การแก้ไข': c.solution,
-    'ปัญหาและอุปสรรค': c.workObstacle,
     'ผู้แจ้ง': c.reporter, 'ผู้รับแจ้ง': c.receiver
   };
   const warningHtml = warnings.length
     ? `<div class="alert alert-error">⚠️ พบข้อมูลที่อาจ parse ผิด กรุณาตรวจสอบก่อนบันทึก:<br>${warnings.map(w=>'• '+w).join('<br>')}<br><br>แนะนำให้สลับไปแท็บ "กรอกเอง" แล้วแก้ไขค่าที่ผิดด้วยมือ</div>`
     : '';
-  const stdUpgradeHtml = window._stdUpgradeInfo
-    ? `<div class="alert alert-info">💡 ${window._stdUpgradeInfo}</div>`
-    : '';
   document.getElementById('parse-result').innerHTML = `
     <div class="parsed-preview">
-      ${warningHtml}${stdUpgradeHtml}
+      ${warningHtml}
       <div style="font-weight:600;margin-bottom:8px;color:#1a3a5c;">📋 ตรวจสอบข้อมูล:</div>
       <div class="parsed-row">${Object.entries(fields).map(([k,v])=>`<div class="parsed-field"><span>${k}:</span> ${v||'—'}</div>`).join('')}</div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -837,12 +808,11 @@ async function saveCase() {
     location: document.getElementById('f-location').value,
     problem: document.getElementById('f-problem').value,
     solution: document.getElementById('f-solution').value,
-    workObstacle: document.getElementById('f-work-obstacle').value,
     reporter: document.getElementById('f-reporter').value,
     receiver: document.getElementById('f-receiver').value,
     technician: document.getElementById('f-technician').value,
     kpi1: calcKPI1(document.getElementById('f-notify-time').value, arriveTime, document.getElementById('f-response-time').value, approveTime),
-    kpi2: calcKPI2(startTime, closeTime, std, getJobCount(document.getElementById('f-solution').value)),
+    kpi2: calcKPI2(startTime, closeTime, std),
     kpi3: document.getElementById('f-kpi3').value
   };
   try {
@@ -857,7 +827,7 @@ async function saveCase() {
 function clearForm() {
   ['f-seq','f-jobno','f-sapno','f-notify-time','f-kpi-val','f-response-time',
    'f-approve-time','f-arrive-time','f-start-time','f-close-time',
-   'f-location','f-problem','f-solution','f-work-obstacle','f-reporter','f-receiver','f-technician']
+   'f-location','f-problem','f-solution','f-reporter','f-receiver','f-technician']
   .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   document.getElementById('f-std').value = '';
   document.getElementById('f-kpi3').value = '';
@@ -887,9 +857,7 @@ function renderDashboard() {
     dbg.style.display = 'none';
   }
 
-  const total = cases.length;
-  const done  = cases.filter(c=>c.closeTime || c.cancelled).length;
-  const notDone = cases.filter(c=>!c.closeTime && !c.cancelled).length;
+  const total = cases.length, done = cases.filter(c=>c.closeTime).length;
   const k1p=cases.filter(c=>c.kpi1==='pass').length, k1t=cases.filter(c=>c.kpi1).length;
   const k2p=cases.filter(c=>kpi2Eff(c)==='pass').length, k2t=cases.filter(c=>kpi2Eff(c)).length;
   const k3p=cases.filter(c=>c.kpi3==='pass').length, k3t=cases.filter(c=>c.kpi3).length;
@@ -897,7 +865,7 @@ function renderDashboard() {
   document.getElementById('dash-stats').innerHTML = `
     <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">ปริมาณงานทั้งหมด</div></div>
     <div class="stat green"><div class="stat-num">${done}</div><div class="stat-label">แก้ไขเสร็จแล้ว</div></div>
-    <div class="stat orange"><div class="stat-num">${notDone}</div><div class="stat-label">ยังไม่แล้วเสร็จ</div></div>
+    <div class="stat orange"><div class="stat-num">${total-done}</div><div class="stat-label">ยังไม่แล้วเสร็จ</div></div>
     <div class="stat"><div class="stat-num">${pct(k1p,k1t)}%</div><div class="stat-label">KPI1 ผ่าน (${k1p}/${k1t})</div></div>
     <div class="stat"><div class="stat-num">${pct(k2p,k2t)}%</div><div class="stat-label">KPI2 ผ่าน (${k2p}/${k2t})</div></div>
     <div class="stat"><div class="stat-num">${pct(k3p,k3t)}%</div><div class="stat-label">KPI3 ผ่าน (${k3p}/${k3t})</div></div>`;
@@ -1033,7 +1001,7 @@ function openEdit(id) {
     ['notifyTime','เวลารับแจ้ง','time',null],
     ['kpiVal','KPI (ค่า)','text',null],
     ['responseTime','เวลาตอบรับ','text',null],
-    ['std','มาตรฐานเวลา','select',[['','-- ยังไม่กำหนด --'],['A','A=(5-30นาที)'],['B','B=(1-3ชม)'],['C','C=(3ชม-1วัน)'],['D','D=(1-7วัน)'],['E','E=(7-14วัน)'],['F','F=(1เดือน)']]],
+    ['std','มาตรฐานเวลา','select',['','A','B','C','D','E','F']],
     ['approveTime','เวลาอนุมัติการซ่อม','time',null],
     ['arriveTime','เวลาที่ถึงหน้างาน','time',null],
     ['startTime','เวลาเริ่มการแก้ไข','time',null],
@@ -1043,8 +1011,6 @@ function openEdit(id) {
     ['location','บริเวณ / สถานที่','text',null],
     ['problem','ปัญหาหน้างาน','text',null],
     ['solution','การแก้ไข','text',null],
-    ['workObstacle','ปัญหาและอุปสรรคในการทำงาน','text',null],
-    ['jobCount','จำนวน Job (หลอด/งาน)','number',null],
     ['technician','ช่างผู้ซ่อม','text',null],
     ['reporter','ผู้แจ้ง','text',null],
     ['receiver','ผู้รับแจ้ง','text',null],
@@ -1052,11 +1018,7 @@ function openEdit(id) {
   let html = fields.map(([key,label,type,opts])=>{
     const val = c[key] || '';
     if(type === 'select') {
-      const optHtml = (opts||[]).map(o=>{
-        const [ov,ol] = Array.isArray(o) ? o : [o,o||'-- ยังไม่กำหนด --'];
-        return `<option value="${ov}"${ov===val?' selected':''}>${ol}</option>`;
-      }).join('');
-      return `<div class="form-group"><label>${label}</label><select id="edit-${key}">${optHtml}</select></div>`;
+      return `<div class="form-group"><label>${label}</label><select id="edit-${key}">${(opts||[]).map(o=>`<option value="${o}"${o===val?' selected':''}>${o||'-- ยังไม่กำหนด --'}</option>`).join('')}</select></div>`;
     }
     return `<div class="form-group"><label>${label}</label><input type="${type}" id="edit-${key}" value="${val}"></div>`;
   }).join('');
@@ -1074,49 +1036,6 @@ function openEdit(id) {
   </div>`;
 
   document.getElementById('edit-form-fields').innerHTML = html;
-
-  // ── ตั้งค่า jobCount เริ่มต้น:
-  // ถ้า solution มีจำนวนหลอด → ใช้ค่านั้นก่อนเสมอ (override DB default=1)
-  // ถ้า user เคยแก้ jobCount เป็นค่าอื่นที่ไม่ใช่ default → ใช้ค่า DB
-  const jcEl = document.getElementById('edit-jobCount');
-  if(jcEl) {
-    const fromSolution = getJobCount(c.solution || '');
-    // ใช้ค่าจาก solution ถ้า > 1, หรือถ้า DB เก็บ > 1 (user เคยแก้ไว้)
-    const dbVal = parseInt(c.jobCount) || 1;
-    jcEl.value = fromSolution > 1 ? fromSolution : dbVal;
-  }
-
-  // ── banner แสดง jobCount × std → KPI2 limit ──
-  function updateJobBanner() {
-    const jc  = Math.max(1, parseInt(document.getElementById('edit-jobCount')?.value) || 1);
-    const std = document.getElementById('edit-std')?.value || '';
-    const baseLim = {A:30,B:180,C:1440,D:10080,E:20160,F:43200}[std] || 0;
-    let banner = document.getElementById('edit-job-banner');
-    if(!banner) {
-      banner = document.createElement('div');
-      banner.id = 'edit-job-banner';
-      banner.style.cssText = 'grid-column:1/-1;padding:8px 12px;border-radius:6px;font-size:13px;margin-top:4px;';
-      document.getElementById('edit-form-fields').appendChild(banner);
-    }
-    if(jc > 1 && baseLim) {
-      banner.style.background = '#fff3cd';
-      banner.style.color = '#856404';
-      banner.style.display = 'block';
-      banner.textContent = `💡 จำนวน Job = ${jc} → มาตรฐาน ${std} (${baseLim}นาที) × ${jc} = ${baseLim*jc}นาที → คำนวณ KPI2 จาก ${baseLim*jc}นาที`;
-    } else {
-      banner.style.display = 'none';
-    }
-  }
-  updateJobBanner();
-  document.getElementById('edit-jobCount')?.addEventListener('input', updateJobBanner);
-  document.getElementById('edit-solution')?.addEventListener('input', () => {
-    // เมื่อแก้ solution → อัปเดต jobCount อัตโนมัติก็ต่อเมื่อ user ยังไม่ได้แก้ jobCount เอง
-    const sol = document.getElementById('edit-solution')?.value || '';
-    const jcField = document.getElementById('edit-jobCount');
-    if(jcField) { jcField.value = getJobCount(sol); updateJobBanner(); }
-  });
-  document.getElementById('edit-std')?.addEventListener('change', updateJobBanner);
-
   document.getElementById('edit-modal').classList.add('open');
 }
 
@@ -1125,7 +1044,7 @@ async function saveEdit() {
   if(!c) return;
   const keys = ['area','date','seq','jobNo','sapNo','notifyTime','kpiVal','responseTime','std',
                 'approveTime','arriveTime','startTime','closeTime','closeDate','kpi3',
-                'location','problem','solution','workObstacle','jobCount','technician','reporter','receiver'];
+                'location','problem','solution','technician','reporter','receiver'];
   keys.forEach(f => { const el = document.getElementById('edit-'+f); if(el) c[f] = el.value; });
 
   // ── ยกเลิกใบงาน ─────────────────────────────────────────────
@@ -1139,7 +1058,7 @@ async function saveEdit() {
     c.kpi1 = ''; c.kpi2 = ''; c.kpi3 = '';
   } else {
     c.kpi1 = calcKPI1(c.notifyTime, c.arriveTime, c.responseTime, c.approveTime);
-    c.kpi2 = calcKPI2(c.startTime, c.closeTime, c.std, c.jobCount);
+    c.kpi2 = calcKPI2(c.startTime, c.closeTime, c.std);
   }
   try {
     const updated = await apiPut(`/api/cases/${editingId}`, c);
@@ -1220,137 +1139,6 @@ function renderSummary() {
   }
   html+='</div>';
   document.getElementById('summary-content').innerHTML=html;
-}
-
-// ─── YEAR SUMMARY ─────────────────────────────────────
-function populateYearSelect() {
-  const sel = document.getElementById('year-select');
-  if(!sel) return;
-  // รวบรวมปี ค.ศ. จาก db
-  const years = [...new Set(db.map(c => c.date ? c.date.substring(0,4) : null).filter(Boolean))].sort().reverse();
-  // ถ้าไม่มีข้อมูล ใส่ปีปัจจุบัน
-  if(!years.length) years.push(String(new Date().getFullYear()));
-  const curVal = sel.value;
-  sel.innerHTML = years.map(y => `<option value="${y}"${y===curVal?' selected':''}>${parseInt(y)+543}</option>`).join('');
-  if(!curVal) sel.value = years[0];
-}
-
-function renderYearSummary() {
-  populateYearSelect();
-  const yearISO = document.getElementById('year-select').value;
-  const area    = document.getElementById('year-area').value;
-  const yearTH  = parseInt(yearISO) + 543;
-
-  if(!yearISO) { document.getElementById('yearsummary-content').innerHTML='<div class="no-data">ไม่มีข้อมูล</div>'; return; }
-
-  let cases = db.filter(c => c.date && c.date.startsWith(yearISO));
-  if(area !== 'ALL') cases = cases.filter(c => c.area === area);
-
-  // ── ยอดรวมทั้งปี ─────────────────────────────────────────────────────────
-  const total   = cases.length;
-  const done    = cases.filter(c => c.closeTime || c.cancelled).length;
-  const pending = cases.filter(c => !c.closeTime && !c.cancelled).length;
-  const k1p = cases.filter(c => kpi1Eff(c)==='pass').length, k1t = cases.filter(c => kpi1Eff(c)).length;
-  const k2p = cases.filter(c => kpi2Eff(c)==='pass').length, k2t = cases.filter(c => kpi2Eff(c)).length;
-  const k3p = cases.filter(c => c.kpi3==='pass'||c.cancelled).length, k3t = cases.filter(c => c.kpi3||c.cancelled).length;
-
-  let html = `<div class="card">
-  <div class="section-title">สรุปปี ${yearTH} — ${area==='ALL'?'ทุกพื้นที่':area}</div>
-  <div class="stats-grid" style="margin-bottom:14px;">
-    <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">งานทั้งหมด</div></div>
-    <div class="stat green"><div class="stat-num">${done}</div><div class="stat-label">เสร็จแล้ว</div></div>
-    <div class="stat orange"><div class="stat-num">${pending}</div><div class="stat-label">ยังไม่เสร็จ</div></div>
-    <div class="stat"><div class="stat-num">${pct(k1p,k1t)}%</div><div class="stat-label">KPI1 ผ่าน (${k1p}/${k1t})</div></div>
-    <div class="stat"><div class="stat-num">${pct(k2p,k2t)}%</div><div class="stat-label">KPI2 ผ่าน (${k2p}/${k2t})</div></div>
-    <div class="stat"><div class="stat-num">${pct(k3p,k3t)}%</div><div class="stat-label">KPI3 ผ่าน (${k3p}/${k3t})</div></div>
-  </div>`;
-
-  // ── การ์ดแยกพื้นที่ ──────────────────────────────────────────────────────
-  if(area === 'ALL') {
-    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
-    ['MTB','Z2','FZ','SAT1'].forEach(a => {
-      const ac = cases.filter(c => c.area === a);
-      const ad = ac.filter(c => c.closeTime || c.cancelled).length;
-      const ap = ac.filter(c => !c.closeTime && !c.cancelled).length;
-      const ak1p = ac.filter(c => kpi1Eff(c)==='pass').length, ak1t = ac.filter(c => kpi1Eff(c)).length;
-      const ak2p = ac.filter(c => kpi2Eff(c)==='pass').length, ak2t = ac.filter(c => kpi2Eff(c)).length;
-      const ak3p = ac.filter(c => c.kpi3==='pass'||c.cancelled).length, ak3t = ac.filter(c => c.kpi3||c.cancelled).length;
-      html += `<div class="card" style="margin:0;">
-        <div class="section-title" style="font-size:12px;">${a}</div>
-        <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;font-size:12px;">
-          <span>ทั้งหมด <strong>${ac.length}</strong></span>
-          <span style="color:#1e7e4a;">เสร็จ <strong>${ad}</strong></span>
-          <span style="color:#d97706;">ค้าง <strong>${ap}</strong></span>
-        </div>
-        <div style="font-size:11px;display:flex;gap:8px;flex-wrap:wrap;color:#555;">
-          <span>KPI1: <strong>${pct(ak1p,ak1t)}%</strong></span>
-          <span>KPI2: <strong>${pct(ak2p,ak2t)}%</strong></span>
-          <span>KPI3: <strong>${pct(ak3p,ak3t)}%</strong></span>
-        </div></div>`;
-    });
-    html += '</div>';
-  }
-
-  // ── ตารางแยกรายเดือน 10 คอลัมน์ ─────────────────────────────────────────
-  // สร้างแถวสำหรับทุก 12 เดือนของปีนั้น (แม้ไม่มีข้อมูลก็แสดง)
-  const allMonths = Array.from({length:12}, (_,i) => `${yearISO}-${String(i+1).padStart(2,'0')}`);
-  html += `<div class="section-title" style="margin-top:8px;">รายเดือน</div>
-  <div class="tbl-wrap"><table>
-  <thead><tr>
-    <th>เดือน</th>
-    <th title="งานทั้งหมด">ทั้งหมด</th>
-    <th title="เสร็จแล้ว" style="color:#90ee90;">เสร็จ</th>
-    <th title="ยังไม่เสร็จ" style="color:#ffd700;">ค้าง</th>
-    <th>KPI1 ผ่าน</th>
-    <th>KPI2 ผ่าน</th>
-    <th>KPI3 ผ่าน</th>
-  </tr></thead>
-  <tbody>`;
-
-  let totRow = { t:0,d:0,p:0,k1p:0,k1t:0,k2p:0,k2t:0,k3p:0,k3t:0 };
-
-  allMonths.forEach(m => {
-    const mc = cases.filter(c => c.date && c.date.startsWith(m));
-    const md  = mc.filter(c => c.closeTime || c.cancelled).length;
-    const mp  = mc.filter(c => !c.closeTime && !c.cancelled).length;
-    const mk1p = mc.filter(c => kpi1Eff(c)==='pass').length, mk1t = mc.filter(c => kpi1Eff(c)).length;
-    const mk2p = mc.filter(c => kpi2Eff(c)==='pass').length, mk2t = mc.filter(c => kpi2Eff(c)).length;
-    const mk3p = mc.filter(c => c.kpi3==='pass'||c.cancelled).length, mk3t = mc.filter(c => c.kpi3||c.cancelled).length;
-    const [yr2, mo2] = m.split('-');
-    const thNames = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-    const moLabel = `${thNames[parseInt(mo2)-1]} ${parseInt(yr2)+543}`;
-    const noData = mc.length === 0;
-    const rowStyle = noData ? 'color:#bbb;' : '';
-
-    // สะสมยอดรวม
-    totRow.t+=mc.length; totRow.d+=md; totRow.p+=mp;
-    totRow.k1p+=mk1p; totRow.k1t+=mk1t; totRow.k2p+=mk2p; totRow.k2t+=mk2t;
-    totRow.k3p+=mk3p; totRow.k3t+=mk3t;
-
-    html += `<tr style="${rowStyle}">
-      <td style="white-space:nowrap;font-weight:500;">${moLabel}</td>
-      <td style="text-align:center;">${mc.length||'—'}</td>
-      <td style="text-align:center;color:${noData?'#bbb':'#1e7e4a'};">${noData?'—':md}</td>
-      <td style="text-align:center;color:${noData?'#bbb':'#d97706'};">${noData?'—':mp}</td>
-      <td style="text-align:center;">${noData?'—':`${mk1p}/${mk1t} (${pct(mk1p,mk1t)}%)`}</td>
-      <td style="text-align:center;">${noData?'—':`${mk2p}/${mk2t} (${pct(mk2p,mk2t)}%)`}</td>
-      <td style="text-align:center;">${noData?'—':`${mk3p}/${mk3t} (${pct(mk3p,mk3t)}%)`}</td>
-    </tr>`;
-  });
-
-  // แถวรวม
-  html += `<tr style="font-weight:600;background:#f0f4f8;border-top:2px solid #1a3a5c;">
-    <td>รวมทั้งปี</td>
-    <td style="text-align:center;">${totRow.t}</td>
-    <td style="text-align:center;color:#1e7e4a;">${totRow.d}</td>
-    <td style="text-align:center;color:#d97706;">${totRow.p}</td>
-    <td style="text-align:center;">${totRow.k1p}/${totRow.k1t} (${pct(totRow.k1p,totRow.k1t)}%)</td>
-    <td style="text-align:center;">${totRow.k2p}/${totRow.k2t} (${pct(totRow.k2p,totRow.k2t)}%)</td>
-    <td style="text-align:center;">${totRow.k3p}/${totRow.k3t} (${pct(totRow.k3p,totRow.k3t)}%)</td>
-  </tr>`;
-
-  html += `</tbody></table></div></div>`;
-  document.getElementById('yearsummary-content').innerHTML = html;
 }
 
 // ─── PENDING ──────────────────────────────────────────
@@ -1836,11 +1624,10 @@ async function exportMonthlyExcel(ev) {
   }
   if(btn) { btn.textContent = '⏳ Export...'; }
   try {
-    const reportExceed = (document.getElementById('report-exceed')?.value) || 'ไม่เกิน';
     const resp = await fetch('/api/export/monthly', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({cases, month, reportExceed})
+      body: JSON.stringify({cases, month})
     });
     if(resp.status === 401) { window.location.href = '/login'; return; }
     if(!resp.ok) throw new Error(await resp.text());
@@ -1854,6 +1641,62 @@ async function exportMonthlyExcel(ev) {
     alert('Export ไม่สำเร็จ: ' + e.message); 
   }
   finally { if(btn) { btn.textContent = orig; btn.disabled = false; } }
+}
+
+function showKpi12Modal() {
+  const month = document.getElementById('summary-month').value;
+  if (!month) { alert('เลือกเดือนก่อน'); return; }
+  const labels = [
+    'การจัดทำรายงานและส่งเอกสารประจำวันตามกำหนด',
+    'การจัดทำรายงานและส่งเอกสารประจำเดือนตามกำหนด',
+    'การจัดทำรายงานและส่งรายงานการประชุมตามกำหนด',
+    'การจัดทำรายงานและส่งรายงานตามผู้ว่าจ้างสั่งการ',
+    'รายงานวิเคราะห์หาสาเหตุปัญหา',
+  ];
+  const tbody = document.getElementById('kpi12-items');
+  tbody.innerHTML = labels.map((lbl, i) => `
+    <tr>
+      <td style="padding:7px 10px;border:1px solid #dde3ec;">${lbl}</td>
+      <td style="padding:7px 10px;border:1px solid #dde3ec;text-align:center;">
+        <select id="kpi12-item-${i}" style="font-size:.93rem;padding:3px 8px;border-radius:5px;border:1px solid #cdd5e0;">
+          <option value="1" selected>ผ่าน</option>
+          <option value="0">ไม่ผ่าน</option>
+        </select>
+      </td>
+    </tr>`).join('');
+  document.getElementById('kpi12-modal').style.display = 'flex';
+}
+
+async function exportMonthlyKpi12(ev) {
+  const btn = ev ? ev.currentTarget : null;
+  const orig = btn ? btn.textContent : '';
+  const month = document.getElementById('summary-month').value;
+  if (!month) { alert('เลือกเดือนก่อน'); return; }
+  const reportItems = [0,1,2,3,4].map(i =>
+    document.getElementById(`kpi12-item-${i}`)?.value === '1'
+  );
+  const cases = db.filter(c => (c.date||'').startsWith(month));
+  if (!cases.length) { alert('ไม่มีข้อมูลเคสในเดือนนี้'); return; }
+  if (btn) { btn.textContent = '⏳ Export...'; btn.disabled = true; }
+  try {
+    const resp = await fetch('/api/export/monthly-kpi12', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({cases, month, reportItems})
+    });
+    if (resp.status === 401) { window.location.href = '/login'; return; }
+    if (!resp.ok) throw new Error(await resp.text());
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `CM_Monthly_KPI12_${month}.xlsx`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    document.getElementById('kpi12-modal').style.display = 'none';
+  } catch(e) {
+    console.error('KPI12 export error:', e);
+    alert('Export ไม่สำเร็จ: ' + e.message);
+  }
+  finally { if (btn) { btn.textContent = orig; btn.disabled = false; } }
 }
 
 
@@ -1928,129 +1771,6 @@ async function doImport(input) {
     alert('Import ไม่สำเร็จ: ' + e.message);
   }
 }
-
-async function loadPendingFromLine() {
-  const el = document.getElementById('line-pending-list');
-  el.innerHTML = '<p style="color:#666;padding:12px;">กำลังโหลด...</p>';
-  try {
-    const dateVal = document.getElementById('line-pending-date').value || '';
-    const url = dateVal ? `/api/pending-cases?date=${dateVal}` : '/api/pending-cases';
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(await res.text());
-    const rows = await res.json();
-
-    // อัปเดต badge จำนวน
-    const badge = document.getElementById('pending-badge');
-    if (rows.length > 0) {
-      badge.textContent = rows.length;
-      badge.style.display = 'inline';
-    } else {
-      badge.style.display = 'none';
-    }
-
-    if (rows.length === 0) {
-      el.innerHTML = '<p style="color:#888;padding:12px;">ไม่มีรายการรอยืนยัน</p>';
-      return;
-    }
-
-    const cards = rows.map(r => {
-      const d = r.data || {};
-      const updated = r.updatedAt ? r.updatedAt.slice(11,16) : '';
-      const created = r.createdAt ? r.createdAt.slice(0,16).replace('T',' ') : '';
-      const hasClose = d.closeTime ? `<span style="color:#1a7f4b;">✓ ปิดงาน ${d.closeTime}</span>` : `<span style="color:#999;">ยังไม่ปิดงาน</span>`;
-      return `
-      <div style="border:1px solid #dde4ed;border-radius:8px;padding:14px;margin-bottom:12px;background:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <div>
-            <strong style="font-size:15px;color:#1a3a5c;">${r.jobCode}</strong>
-            <span style="margin-left:8px;font-size:12px;">${hasClose}</span>
-          </div>
-          <div style="font-size:11px;color:#999;">อัปเดต ${updated || created}</div>
-        </div>
-        <!-- ช่องแก้ไขก่อน confirm -->
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
-          <div>
-            <div style="font-size:11px;color:#666;margin-bottom:2px;">📅 วันที่</div>
-            <input type="date" id="pd-date-${r.id}" value="${r.reportDate||''}"
-              style="width:100%;padding:5px 8px;border:1px solid #ccd4de;border-radius:5px;font-size:12px;">
-          </div>
-          <div>
-            <div style="font-size:11px;color:#666;margin-bottom:2px;">📋 เลขที่ใบงาน</div>
-            <input type="text" id="pd-job-${r.id}" value="${d.workOrderNo||''}"
-              placeholder="-" style="width:100%;padding:5px 8px;border:1px solid #ccd4de;border-radius:5px;font-size:12px;">
-          </div>
-          <div>
-            <div style="font-size:11px;color:#666;margin-bottom:2px;">🔧 SAP No.</div>
-            <input type="text" id="pd-sap-${r.id}" value="${d.sapNo||''}"
-              placeholder="-" style="width:100%;padding:5px 8px;border:1px solid #ccd4de;border-radius:5px;font-size:12px;">
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px 16px;font-size:12px;color:#444;margin-bottom:10px;">
-          <div>⏰ รับแจ้ง: ${d.notifyTime||'-'}</div>
-          <div>⏰ อนุมัติ: ${d.approveTime||'-'}</div>
-          <div>🚗 ถึงหน้างาน: ${d.arriveTime||'-'}</div>
-          <div>🔨 เริ่มแก้ไข: ${d.startTime||'-'}</div>
-          <div>✅ ปิดงาน: ${d.closeTime||'-'}</div>
-          <div>📊 Std: ${d.std||'-'}</div>
-          <div colspan="2">👷 ช่าง: ${d.technician||'-'}</div>
-        </div>
-        <div style="font-size:12px;color:#555;margin-bottom:8px;">
-          📍 ${d.area||''} ${d.location||''}<br>
-          🔴 ปัญหา: ${d.problem||'-'}<br>
-          🔧 แก้ไข: ${d.solution||'-'}
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-success btn-sm" onclick="confirmPendingLine(${r.id})">✅ ยืนยัน สร้างเคส</button>
-          <button class="btn btn-sm" style="background:#e53935;color:#fff;" onclick="deletePendingLine(${r.id})">🗑️ ลบ</button>
-        </div>
-      </div>`;
-    }).join('');
-    el.innerHTML = cards;
-  } catch(e) {
-    el.innerHTML = `<p style="color:red;">โหลดไม่สำเร็จ: ${e.message}</p>`;
-  }
-}
-
-async function confirmPendingLine(id) {
-  // อ่านค่าจาก input ที่อาจถูกแก้ไข
-  const reportDate  = (document.getElementById(`pd-date-${id}`)?.value || '').trim();
-  const workOrderNo = (document.getElementById(`pd-job-${id}`)?.value  || '').trim();
-  const sapNo       = (document.getElementById(`pd-sap-${id}`)?.value  || '').trim();
-
-  if (!confirm('ยืนยันสร้างเคสจากรายการนี้?')) return;
-  try {
-    const res = await fetch(`/api/pending-cases/${id}/confirm`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reportDate, workOrderNo, sapNo })
-    });
-    const j = await res.json();
-    if (res.status === 409) {
-      // duplicate
-      const type = j.duplicateType === 'sapNo' ? `SAP No. ${sapNo}` : `เลขที่ใบงาน ${workOrderNo}`;
-      alert(`⚠️ ไม่สามารถบันทึกได้\n${type} มีอยู่ในระบบแล้ว (Case ${j.existingId})\nกรุณาแก้ไขก่อนยืนยันอีกครั้ง`);
-      return;
-    }
-    if (!res.ok) throw new Error(j.error || res.status);
-    alert('✅ สร้างเคสสำเร็จ! Case ID: ' + (j.caseId || ''));
-    await loadAllCases();
-    loadPendingFromLine();
-  } catch(e) {
-    alert('ไม่สำเร็จ: ' + e.message);
-  }
-}
-
-async function deletePendingLine(id) {
-  if (!confirm('ลบรายการนี้ทิ้ง?')) return;
-  try {
-    const res = await fetch(`/api/pending-cases/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(await res.text());
-    loadPendingFromLine();
-  } catch(e) {
-    alert('ไม่สำเร็จ: ' + e.message);
-  }
-}
-
 
 window.onload = async () => {
   const today = new Date().toISOString().slice(0, 10);
