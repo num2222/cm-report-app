@@ -938,6 +938,7 @@ def export_monthly_kpi12():
 
     # --- ต่อท้าย 5 แถวรายงานใน ALL_ZONE เท่านั้น ---
     # ใช้ ✓/✗ เหมือนเคส (col N=14=ผลKPI1, S=19=ผลKPI2)
+    from openpyxl.styles import Font, Alignment
     ws_az = wb['ALL_ZONE']
     n_data_rows = len(all_sorted)
     for idx, label in enumerate(report_labels):
