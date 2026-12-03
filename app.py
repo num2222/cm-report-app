@@ -835,19 +835,17 @@ def export_monthly_kpi12():
     area_cases = {}
 
     def write_kpi12_rows(ws, cases, is_all_zone=False):
-        """เขียนข้อมูลลง KPI12 sheet (data เริ่ม row 7, 21 columns A-U)
-        ALL_ZONE columns:
-          A(1)=ลำดับ(global) B(2)=พื้นที่ C(3)=No.(per-area) D(4)=วันที่
+        """เขียนข้อมูลลง KPI12 sheet (data เริ่ม row 7)
+        ทั้ง ALL_ZONE และ area sheets มี layout เดียวกัน 21 columns A-U:
+          A(1)=ลำดับ B(2)=พื้นที่ C(3)=No.(per-area) D(4)=วันที่
           E(5)=JobNo F(6)=SAPNo G(7)=เวลาแจ้ง H(8)=ตำแหน่ง I(9)=รายละเอียดงานแจ้ง
-          J(10)=KPINo K(11)=เวลามาตรฐาน L(12)=เวลาอนุมัติ M(13)=เวลาถึง N(14)=ผลKPI1
+          J(10)=KPINo(KPI1) K(11)=เวลามาตรฐาน L(12)=เวลาอนุมัติ M(13)=เวลาถึง N(14)=ผลKPI1
           O(15)=รายละเอียดการดำเนินงาน P(16)=KPINo(KPI2) Q(17)=เวลามาตรฐาน(KPI2)
           R(18)=เสร็จงาน S(19)=ผลKPI2 T(20)=หมายเหตุ U(21)=Bank
-        Area sheets (MTB/Z2/FZ/SAT1) — same layout แต่ไม่มี B=พื้นที่
-          offset: col C→B, D→C, ... (เลื่อน -1 จาก col 3 เป็นต้นไป)
         """
         from openpyxl.styles import Font, Alignment
-        data_font     = Font(name='TH SarabunPSK', size=12)
-        kpi_font      = Font(name='TH SarabunPSK', size=10, bold=False, color='000000')
+        data_font = Font(name='TH SarabunPSK', size=12)
+        kpi_font  = Font(name='TH SarabunPSK', size=10, bold=False, color='000000')
         center = Alignment(horizontal='center', vertical='center')
         wrap   = Alignment(wrap_text=True, vertical='center')
 
@@ -862,10 +860,7 @@ def export_monthly_kpi12():
             cell.font      = kpi_font
             cell.alignment = center
 
-        # offset: ALL_ZONE has B=พื้นที่ → data cols shift right by 1 from col 3
-        o = 1 if is_all_zone else 0
-        # track per-area running seq for C column
-        area_seq = {}
+        area_seq = {}   # นับ per-area seq สำหรับ col C
 
         for i, c in enumerate(cases):
             r = 7 + i
@@ -876,34 +871,31 @@ def export_monthly_kpi12():
             area_seq[area] = area_seq.get(area, 0) + 1
             std = c.get('std', '')
 
-            set_cell(ws, r, 1, i + 1)                                          # A = global seq
-            if is_all_zone:
-                set_cell(ws, r, 2, area, align=center)                         # B = พื้นที่
-                set_cell(ws, r, 3, area_seq[area], align=center)               # C = per-area No.
-            else:
-                set_cell(ws, r, 2, i + 1, align=center)                        # B = No.
-            set_cell(ws, r, 4+o-1, date_display, align=center)                 # D/C = วันที่  (col 4 for ALL_ZONE, 3 for area)
-            set_cell(ws, r, 5+o-1, c.get('jobNo', ''))                         # E/D = JobNo
-            set_cell(ws, r, 6+o-1, c.get('sapNo', ''))                         # F/E = SAPNo
-            set_cell(ws, r, 7+o-1, c.get('notifyTime', ''), align=center)      # G/F = เวลาแจ้ง
-            set_cell(ws, r, 8+o-1, c.get('location', ''), align=wrap)          # H/G = ตำแหน่ง
-            set_cell(ws, r, 9+o-1, c.get('problem', ''), align=wrap)           # I/H = รายละเอียดงานแจ้ง
-            set_cell(ws, r, 10+o-1, c.get('kpiVal', ''), align=center)         # J/I = KPINo
-            set_cell(ws, r, 11+o-1, fmt_response_decimal(c.get('responseTime', '')), align=center)  # K/J = เวลามาตรฐาน
-            set_cell(ws, r, 12+o-1, c.get('approveTime', ''), align=center)    # L/K = เวลาอนุมัติ
-            set_cell(ws, r, 13+o-1, c.get('arriveTime', ''), align=center)     # M/L = เวลาถึง
-            set_cell(ws, r, 15+o-1, c.get('solution', ''), align=wrap)         # O/N = รายละเอียดการดำเนินงาน
-            set_cell(ws, r, 16+o-1, std, align=center)                         # P/O = KPINo(KPI2)
-            set_cell(ws, r, 17+o-1, STD_HOURS.get(std, ''), align=center)      # Q/P = เวลามาตรฐาน(KPI2)
-            set_cell(ws, r, 18+o-1, c.get('closeTime', ''), align=center)      # R/Q = เสร็จงาน
+            set_cell(ws, r,  1, i + 1)                                              # A = ลำดับ global
+            set_cell(ws, r,  2, area, align=center)                                 # B = พื้นที่
+            set_cell(ws, r,  3, area_seq[area], align=center)                       # C = No. per-area
+            set_cell(ws, r,  4, date_display, align=center)                         # D = วันที่
+            set_cell(ws, r,  5, c.get('jobNo', ''))                                 # E = Job No.
+            set_cell(ws, r,  6, c.get('sapNo', ''))                                 # F = SAP No.
+            set_cell(ws, r,  7, c.get('notifyTime', ''), align=center)              # G = เวลาแจ้ง
+            set_cell(ws, r,  8, c.get('location', ''), align=wrap)                  # H = ตำแหน่ง
+            set_cell(ws, r,  9, c.get('problem', ''), align=wrap)                   # I = รายละเอียดงานแจ้ง
+            set_cell(ws, r, 10, c.get('kpiVal', ''), align=center)                  # J = KPI No.
+            set_cell(ws, r, 11, fmt_response_decimal(c.get('responseTime', '')), align=center)  # K = เวลามาตรฐาน
+            set_cell(ws, r, 12, c.get('approveTime', ''), align=center)             # L = เวลาอนุมัติ
+            set_cell(ws, r, 13, c.get('arriveTime', ''), align=center)              # M = เวลาถึง
+            set_cell(ws, r, 15, c.get('solution', ''), align=wrap)                  # O = รายละเอียดการดำเนินงาน
+            set_cell(ws, r, 16, std, align=center)                                  # P = KPI No.(KPI2)
+            set_cell(ws, r, 17, STD_HOURS.get(std, ''), align=center)              # Q = เวลามาตรฐาน(KPI2)
+            set_cell(ws, r, 18, c.get('closeTime', ''), align=center)              # R = เสร็จงาน
 
             if is_cancelled:
-                set_kpi_cell(ws, r, 14+o-1, 'pass')   # N/M = ผลKPI1 ✓
-                set_kpi_cell(ws, r, 19+o-1, 'pass')   # S/R = ผลKPI2 ✓
-                set_cell(ws, r, 20+o-1, 'ยกเลิกใบงาน')  # T/S = หมายเหตุ
+                set_kpi_cell(ws, r, 14, 'pass')                                    # N = ผลKPI1 ✓
+                set_kpi_cell(ws, r, 19, 'pass')                                    # S = ผลKPI2 ✓
+                set_cell(ws, r, 20, 'ยกเลิกใบงาน')                                # T = หมายเหตุ
             else:
-                set_kpi_cell(ws, r, 14+o-1, c.get('kpi1'))
-                set_kpi_cell(ws, r, 19+o-1, _kpi2_export(c))
+                set_kpi_cell(ws, r, 14, c.get('kpi1'))                             # N = ผลKPI1
+                set_kpi_cell(ws, r, 19, _kpi2_export(c))                           # S = ผลKPI2
                 obstacle = c.get('workObstacle', '')
                 remark_parts = []
                 if close_date and close_date != c.get('date', ''):
@@ -911,10 +903,9 @@ def export_monthly_kpi12():
                 if obstacle:
                     remark_parts.append(obstacle)
                 if remark_parts:
-                    set_cell(ws, r, 20+o-1, ' / '.join(remark_parts), align=wrap)
+                    set_cell(ws, r, 20, ' / '.join(remark_parts), align=wrap)      # T = หมายเหตุ
 
-            # U/T = Bank (col 21 for ALL_ZONE, 20 for area)
-            set_cell(ws, r, 21+o-1, c.get('bank', ''), align=center)
+            set_cell(ws, r, 21, c.get('bank', ''), align=center)                   # U = Bank
 
     # 5 รายงาน labels และค่า pass/fail
     report_labels = [
@@ -945,47 +936,34 @@ def export_monthly_kpi12():
     n_done  = len(all_d)
     n_nd    = len(all_nd)
 
-    # --- ต่อท้าย 5 แถวรายงานใน ALL_ZONE ---
-    # col: D(4)=วันที่(เดือนปี) H(8)=ชื่อรายงาน N(14)=ผลKPI1 S(19)=ผลKPI2
+    # --- ต่อท้าย 5 แถวรายงานใน ALL_ZONE เท่านั้น ---
+    # ใช้ ✓/✗ เหมือนเคส (col N=14=ผลKPI1, S=19=ผลKPI2)
     ws_az = wb['ALL_ZONE']
     n_data_rows = len(all_sorted)
     for idx, label in enumerate(report_labels):
         r = 7 + n_data_rows + idx
         passed = rpt_pass[idx]
-        result_text = 'ผ่าน' if passed else 'ไม่ผ่าน'
+        kpi_sym = '✓' if passed else '✗'
         ws_az.cell(row=r, column=1).value  = n_data_rows + idx + 1   # A = ลำดับ
         ws_az.cell(row=r, column=4).value  = month_be_str             # D = วันที่ (เดือน ปี)
         ws_az.cell(row=r, column=8).value  = label                    # H = ตำแหน่ง/ชื่อรายงาน
-        ws_az.cell(row=r, column=14).value = result_text              # N = ผลKPI1
-        ws_az.cell(row=r, column=19).value = result_text              # S = ผลKPI2
+        ws_az.cell(row=r, column=14).value = kpi_sym                  # N = ผลKPI1 ✓/✗
+        ws_az.cell(row=r, column=19).value = kpi_sym                  # S = ผลKPI2 ✓/✗
 
-    # --- ALL_ZONE row 3 summary (N3 รวม 5 รายงานที่ผ่านด้วย) ---
+    # --- ALL_ZONE row 3 summary ---
     ws_az.cell(row=3, column=9).value  = month_be_str               # I3 = ประจำเดือน
     ws_az.cell(row=3, column=14).value = n_done + rpt_pass_count    # N3 = done + pass_reports
     ws_az.cell(row=3, column=19).value = n_nd                       # S3 = ยังไม่แล้วเสร็จ
 
-    # --- ต่อท้าย 5 แถวรายงานใน area sheets (MTB/Z2/FZ/SAT1) ---
-    # col: C(3)=วันที่ G(7)=ชื่อรายงาน M(13)=ผลKPI1 R(18)=ผลKPI2
+    # --- Area sheets: row 3 summary เท่านั้น (ไม่ต่อท้าย 5 แถว) ---
     for area in areas:
         ws_a = wb[area]
         ac = area_cases[area]
         ac_done = [c for c in ac if c.get('closeTime') or c.get('cancelled')]
         ac_nd   = [c for c in ac if not c.get('closeTime') and not c.get('cancelled')]
-        n_ac = len(ac)
-        # row 3: I3=month, N3=done+pass_reports, S3=nd
-        ws_a.cell(row=3, column=9).value  = month_be_str
-        ws_a.cell(row=3, column=14).value = len(ac_done) + rpt_pass_count
-        ws_a.cell(row=3, column=19).value = len(ac_nd)
-        # ต่อท้าย 5 แถวรายงาน (col อ้างอิง area sheets: o=0 → col3=C, col7=G, col13=M, col18=R)
-        for idx, label in enumerate(report_labels):
-            r = 7 + n_ac + idx
-            passed = rpt_pass[idx]
-            result_text = 'ผ่าน' if passed else 'ไม่ผ่าน'
-            ws_a.cell(row=r, column=1).value  = n_ac + idx + 1   # A = ลำดับ
-            ws_a.cell(row=r, column=3).value  = month_be_str      # C = วันที่ (เดือน ปี)
-            ws_a.cell(row=r, column=7).value  = label             # G = ตำแหน่ง/ชื่อรายงาน
-            ws_a.cell(row=r, column=13).value = result_text       # M = ผลKPI1
-            ws_a.cell(row=r, column=18).value = result_text       # R = ผลKPI2
+        ws_a.cell(row=3, column=9).value  = month_be_str              # I3 = ประจำเดือน
+        ws_a.cell(row=3, column=14).value = len(ac_done)              # N3 = done เฉพาะพื้นที่ (ไม่รวมรายงาน)
+        ws_a.cell(row=3, column=19).value = len(ac_nd)                # S3 = ยังไม่แล้วเสร็จ
 
     # --- Month CM ---
     ws_mc = wb['Month CM']
@@ -1011,7 +989,10 @@ def export_monthly_kpi12():
         ws_mc.cell(row=row, column=17).value = 'ผ่าน' if passed else 'ไม่ผ่าน'  # Q
 
     # KPI rows — ต้องรวม 5 รายงาน ให้ BC39+BC41 = HI13 (= n_cases+5)
-    # spec: ถ้าผ่าน 3 ไม่ผ่าน 2 → BC39+3, BC41+2 / G39+3, G41+2 / L39+3, L41+2
+    # template layout row39/41:
+    #   B=count_pass/fail  D=งาน(label)  E=%(count)  F=%(label)
+    #   G=count  H=งาน(label)  I=%(count)  J=%(label)
+    #   L=count  M=งาน(label)  N=%(count)  O=%(label)
     k1p = sum(1 for c in all_c if _kpi1_export(c) == 'pass')
     k1f = sum(1 for c in all_c if _kpi1_export(c) != 'pass')
     k2p = sum(1 for c in all_c if _kpi2_export(c) == 'pass')
@@ -1025,17 +1006,17 @@ def export_monthly_kpi12():
     k1t = (k1p_tot + k1f_tot) or 1
     k2t = (k2p_tot + k2f_tot) or 1
     k3t = (k3p_tot + k3f_tot) or 1
-    # KPI1 (BC39:C39 merged → anchor col2=B)
+    # KPI1: B39=pass count (anchor B39:C39), E39=pass%
     ws_mc.cell(row=39, column=2).value  = k1p_tot
     ws_mc.cell(row=39, column=5).value  = round(k1p_tot / k1t * 100, 2)
     ws_mc.cell(row=41, column=2).value  = k1f_tot
     ws_mc.cell(row=41, column=5).value  = round(k1f_tot / k1t * 100, 2)
-    # KPI2 (G39, J39, G41, J41)
+    # KPI2: G39=pass count, I39=pass% (ไม่ใช่ J)
     ws_mc.cell(row=39, column=7).value  = k2p_tot
-    ws_mc.cell(row=39, column=10).value = round(k2p_tot / k2t * 100, 2)
+    ws_mc.cell(row=39, column=9).value  = round(k2p_tot / k2t * 100, 2)   # I39
     ws_mc.cell(row=41, column=7).value  = k2f_tot
-    ws_mc.cell(row=41, column=10).value = round(k2f_tot / k2t * 100, 2)
-    # KPI3/SLA (L39, N39, L41, N41) — spec 1.5.2
+    ws_mc.cell(row=41, column=9).value  = round(k2f_tot / k2t * 100, 2)   # I41
+    # KPI3/SLA: L39=pass count, N39=pass%
     ws_mc.cell(row=39, column=12).value = k3p_tot
     ws_mc.cell(row=39, column=14).value = round(k3p_tot / k3t * 100, 2)
     ws_mc.cell(row=41, column=12).value = k3f_tot
