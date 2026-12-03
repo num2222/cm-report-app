@@ -1106,6 +1106,21 @@ function renderSummary() {
   const k1p=cases.filter(c=>kpi1Eff(c)==='pass').length, k1t=cases.filter(c=>kpi1Eff(c)).length;
   const k2p=cases.filter(c=>kpi2Eff(c)==='pass').length, k2t=cases.filter(c=>kpi2Eff(c)).length;
   const k3p=cases.filter(c=>c.kpi3==='pass' || c.cancelled).length, k3t=cases.filter(c=>c.kpi3||c.cancelled).length;
+  // KPI3 target analysis
+  const KPI3_TARGET = 90;
+  const k3unknown = cases.filter(c=>!c.kpi3 && !c.cancelled).length;  // ยังไม่ระบุ
+  const k3pct = k3t > 0 ? k3p/k3t*100 : 0;
+  // ต้องการ: (k3p + x) / (k3t + k3unknown) >= 0.9 → x >= ceil(0.9*(k3t+k3unknown) - k3p)
+  const k3need = Math.max(0, Math.ceil(KPI3_TARGET/100 * (k3t + k3unknown) - k3p));
+  const k3onTrack = k3pct >= KPI3_TARGET;
+  const k3color = k3onTrack ? '#1e7e4a' : '#c0392b';
+  const k3targetBox = `<div style="background:#f7f9fc;border:1px solid #dde3ea;border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+    <span style="font-size:13px;font-weight:600;color:#334;">🎯 เป้าหมาย KPI3 &gt; ${KPI3_TARGET}%</span>
+    <span style="font-size:13px;color:${k3color};font-weight:700;">${k3onTrack?'✅ ผ่านเป้าแล้ว':'❌ ยังไม่ถึงเป้า'} (${k3pct.toFixed(1)}%)</span>
+    ${k3unknown>0
+      ? `<span style="font-size:12px;color:#666;">ยังไม่ระบุ <strong>${k3unknown}</strong> เคส — ต้องผ่านอีกอย่างน้อย <strong style="color:${k3need===0?'#1e7e4a':'#d97706'};">${k3need}</strong> เคส จึงจะถึง ${KPI3_TARGET}%</span>`
+      : `<span style="font-size:12px;color:#888;">ระบุ KPI3 ครบทุกเคสแล้ว</span>`}
+  </div>`;
   let html=`<div class="card"><div class="section-title">สรุปเดือน ${mo}/${parseInt(yr)+543} — ${area==='ALL'?'ทุกพื้นที่':area}</div>
   <div class="stats-grid" style="margin-bottom:14px;">
     <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">งานทั้งหมด</div></div>
@@ -1114,7 +1129,7 @@ function renderSummary() {
     <div class="stat"><div class="stat-num">${pct(k1p,k1t)}%</div><div class="stat-label">KPI1 ผ่าน (${k1p}/${k1t})</div></div>
     <div class="stat"><div class="stat-num">${pct(k2p,k2t)}%</div><div class="stat-label">KPI2 ผ่าน (${k2p}/${k2t})</div></div>
     <div class="stat"><div class="stat-num">${pct(k3p,k3t)}%</div><div class="stat-label">KPI3 ผ่าน (${k3p}/${k3t})</div></div>
-  </div>`;
+  </div>${k3targetBox}`;
   if(area==='ALL'){
     html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
     ['MTB','Z2','FZ','SAT1'].forEach(a=>{
