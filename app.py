@@ -936,50 +936,46 @@ def export_monthly_kpi12():
     ws_az.cell(row=3, column=19).value = len(all_nd)    # S3 = ดำเนินการแก้ไขยังไม่แล้วเสร็จ
 
     # --- Month CM ---
+    # NOTE: ต้องเขียนที่ anchor (top-left) ของ merged cell เท่านั้น
     ws_mc = wb['Month CM']
-    ws_mc.cell(row=7, column=5).value  = month_be_str   # E7 (E7:H7 merged) = ประจำเดือน
-    ws_mc.cell(row=13, column=8).value = len(all_c)     # H13 (H13:I13 merged) = ปริมาณงานทั้งหมด
-    ws_mc.cell(row=14, column=8).value = len(all_d)     # H14 (H14:I14 merged) = เสร็จแล้ว
-    ws_mc.cell(row=15, column=8).value = len(all_nd)    # H15 (H15:I15 merged) = ยังไม่แล้วเสร็จ
+    ws_mc.cell(row=7,  column=5).value  = month_be_str  # E7 anchor of E7:H7
+    ws_mc.cell(row=13, column=8).value  = len(all_c)    # H13 anchor of H13:I13
+    ws_mc.cell(row=14, column=8).value  = len(all_d)    # H14 anchor of H14:I14
+    ws_mc.cell(row=15, column=8).value  = len(all_nd)   # H15 anchor of H15:I15
 
-    # Area rows 18-29 (MTB=18-20, Z2=21-23, FZ=24-25, SAT1=27-29)
+    # Area rows — counts อยู่ที่ col M (13) ซึ่งเป็น anchor ของ M18:N18 ฯลฯ
+    # MTB=rows 18,19,20 | Z2=rows 21,22,23 | FZ=rows 24,25,26 | SAT1=rows 27,28,29
     for area, (r1, r2, r3) in {'MTB': (18, 19, 20), 'Z2': (21, 22, 23),
                                 'FZ': (24, 25, 26), 'SAT1': (27, 28, 29)}.items():
         ac = area_cases[area]
         ad = [c for c in ac if c.get('closeTime') or c.get('cancelled')]
-        ws_mc.cell(row=r1, column=15).value = len(ac)         # O = total
-        ws_mc.cell(row=r2, column=15).value = len(ad)         # O = done
-        ws_mc.cell(row=r3, column=15).value = len(ac) - len(ad)  # O = not done
+        ws_mc.cell(row=r1, column=13).value = len(ac)            # M = anchor of M:N = total
+        ws_mc.cell(row=r2, column=13).value = len(ad)            # M = done
+        ws_mc.cell(row=r3, column=13).value = len(ac) - len(ad)  # M = not done
 
     # Rows 30-34: 5 report items — col Q (17) = ผ่าน / ไม่ผ่าน
-    report_labels = [
-        'การจัดทำรายงานและส่งเอกสารประจำวันตามกำหนด',
-        'การจัดทำรายงานและส่งเอกสารประจำเดือนตามกำหนด',
-        'การจัดทำรายงานและส่งรายงานการประชุมตามกำหนด',
-        'การจัดทำรายงานและส่งรายงานตามผู้ว่าจ้างสั่งการ',
-        'รายงานวิเคราะห์หาสาเหตุปัญหา',
-    ]
     for idx, row in enumerate([30, 31, 32, 33, 34]):
         passed = report_items[idx] if idx < len(report_items) else True
         ws_mc.cell(row=row, column=17).value = 'ผ่าน' if passed else 'ไม่ผ่าน'
 
-    # KPI summary rows 38-41 (only KPI1 and KPI2 for KPI12 template)
+    # KPI summary — anchor ที่ถูกต้อง (จากการตรวจ merged cells):
+    # B39:C39 merged → anchor col 2 (B); B41:C41 merged → anchor col 2 (B)
+    # KPI1: B39=pass count, E39=pass%, B41=fail count, E41=fail%
+    # KPI2: G39=pass count (col7 ไม่ถูก merge ใน KPI12), J39=pass%, G41=fail count, J41=fail%
     k1p = sum(1 for c in all_c if _kpi1_export(c) == 'pass')
     k1f = sum(1 for c in all_c if _kpi1_export(c) != 'pass')
     k2p = sum(1 for c in all_c if _kpi2_export(c) == 'pass')
     k2f = sum(1 for c in all_c if _kpi2_export(c) != 'pass')
     k1t = (k1p + k1f) or 1
     k2t = (k2p + k2f) or 1
-    # KPI1: C39=pass, C41=fail, E39=pass%, E41=fail%
-    ws_mc.cell(row=39, column=3).value = k1p
-    ws_mc.cell(row=39, column=5).value = round(k1p / k1t * 100, 2)
-    ws_mc.cell(row=41, column=3).value = k1f
-    ws_mc.cell(row=41, column=5).value = round(k1f / k1t * 100, 2)
-    # KPI2: H39=pass, H41=fail, J39=pass%, J41=fail%
-    ws_mc.cell(row=39, column=8).value = k2p
-    ws_mc.cell(row=39, column=10).value = round(k2p / k2t * 100, 2)
-    ws_mc.cell(row=41, column=8).value = k2f
-    ws_mc.cell(row=41, column=10).value = round(k2f / k2t * 100, 2)
+    ws_mc.cell(row=39, column=2).value  = k1p                        # B39 anchor of B39:C39
+    ws_mc.cell(row=39, column=5).value  = round(k1p / k1t * 100, 2)  # E39
+    ws_mc.cell(row=41, column=2).value  = k1f                        # B41 anchor of B41:C41
+    ws_mc.cell(row=41, column=5).value  = round(k1f / k1t * 100, 2)  # E41
+    ws_mc.cell(row=39, column=7).value  = k2p                        # G39
+    ws_mc.cell(row=39, column=10).value = round(k2p / k2t * 100, 2)  # J39
+    ws_mc.cell(row=41, column=7).value  = k2f                        # G41
+    ws_mc.cell(row=41, column=10).value = round(k2f / k2t * 100, 2)  # J41
 
     _add_logo_to_wb(wb, tmpl.read_bytes())
     out = io.BytesIO(); wb.save(out); out.seek(0)
