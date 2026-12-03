@@ -845,7 +845,7 @@ def export_monthly_kpi12():
         """
         from openpyxl.styles import Font, Alignment
         data_font = Font(name='TH SarabunPSK', size=12)
-        kpi_font  = Font(name='Wingdings 2', size=14)   # Wingdings 2 แสดง ✓/✗ ถูกต้อง
+        kpi_font  = Font(name='TH SarabunPSK', size=12)  # ✓/✗ ด้วย TH SarabunPSK
         center = Alignment(horizontal='center', vertical='center')
         wrap   = Alignment(wrap_text=True, vertical='center')
 
@@ -860,20 +860,18 @@ def export_monthly_kpi12():
             cell.font      = kpi_font
             cell.alignment = center
 
-        area_seq = {}   # นับ per-area seq สำหรับ col C
-
         for i, c in enumerate(cases):
             r = 7 + i
             is_cancelled = c.get('cancelled', False)
             close_date   = c.get('closeDate', '')
             date_display = fmt_be(c.get('date', '')) if c.get('date') else ''
             area         = c.get('area', '')
-            area_seq[area] = area_seq.get(area, 0) + 1
+            date_key     = c.get('date', '')
             std = c.get('std', '')
 
             set_cell(ws, r,  1, i + 1)                                              # A = ลำดับ global
             set_cell(ws, r,  2, area, align=center)                                 # B = พื้นที่
-            set_cell(ws, r,  3, area_seq[area], align=center)                       # C = No. per-area
+            set_cell(ws, r,  3, c.get('seq', ''), align=center)                     # C = ลำดับจาก DB
             set_cell(ws, r,  4, date_display, align=center)                         # D = วันที่
             set_cell(ws, r,  5, c.get('jobNo', ''))                                 # E = Job No.
             set_cell(ws, r,  6, c.get('sapNo', ''))                                 # F = SAP No.
@@ -945,7 +943,7 @@ def export_monthly_kpi12():
         r = 7 + n_data_rows + idx
         passed = rpt_pass[idx]
         kpi_sym = '✓' if passed else '✗'
-        wg2 = Font(name='Wingdings 2', size=14)
+        wg2 = Font(name='TH SarabunPSK', size=12)
         center_align = Alignment(horizontal='center', vertical='center')
         ws_az.cell(row=r, column=1).value  = n_data_rows + idx + 1   # A = ลำดับ
         ws_az.cell(row=r, column=4).value  = month_be_str             # D = วันที่ (เดือน ปี)
