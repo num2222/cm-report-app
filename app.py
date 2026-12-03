@@ -916,6 +916,18 @@ def export_monthly_kpi12():
             # U/T = Bank (col 21 for ALL_ZONE, 20 for area)
             set_cell(ws, r, 21+o-1, c.get('bank', ''), align=center)
 
+    # 5 รายงาน labels และค่า pass/fail
+    report_labels = [
+        'การจัดทำรายงานและส่งเอกสารประจำวันตามกำหนด',
+        'การจัดทำรายงานและส่งเอกสารประจำเดือนตามกำหนด',
+        'การจัดทำรายงานและส่งรายงานการประชุมตามกำหนด',
+        'การจัดทำรายงานและส่งรายงานตามผู้ว่าจ้างสั่งการ',
+        'รายงานวิเคราะห์หาสาเหตุปัญหา',
+    ]
+    rpt_pass = [report_items[i] if i < len(report_items) else True for i in range(5)]
+    rpt_pass_count = sum(1 for p in rpt_pass if p)
+    rpt_fail_count = sum(1 for p in rpt_pass if not p)
+
     for area in areas:
         cases = sorted([c for c in cases_all if c.get('area') == area],
                        key=lambda c: (c.get('date', ''), _seq_num(c)))
@@ -926,56 +938,108 @@ def export_monthly_kpi12():
                         key=lambda c: (c.get('date', ''), c.get('area', ''), _seq_num(c)))
     write_kpi12_rows(wb['ALL_ZONE'], all_sorted, is_all_zone=True)
 
-    # --- ALL_ZONE row 3 summary ---
     all_c  = all_sorted
     all_d  = [c for c in all_c if c.get('closeTime') or c.get('cancelled')]
     all_nd = [c for c in all_c if not c.get('closeTime') and not c.get('cancelled')]
+    n_cases = len(all_c)
+    n_done  = len(all_d)
+    n_nd    = len(all_nd)
+
+    # --- ต่อท้าย 5 แถวรายงานใน ALL_ZONE ---
+    # col: D(4)=วันที่(เดือนปี) H(8)=ชื่อรายงาน N(14)=ผลKPI1 S(19)=ผลKPI2
     ws_az = wb['ALL_ZONE']
-    ws_az.cell(row=3, column=9).value  = month_be_str   # I3 = ประจำเดือน
-    ws_az.cell(row=3, column=14).value = len(all_d)     # N3 = ดำเนินการแก้ไขเสร็จแล้ว
-    ws_az.cell(row=3, column=19).value = len(all_nd)    # S3 = ดำเนินการแก้ไขยังไม่แล้วเสร็จ
+    n_data_rows = len(all_sorted)
+    for idx, label in enumerate(report_labels):
+        r = 7 + n_data_rows + idx
+        passed = rpt_pass[idx]
+        result_text = 'ผ่าน' if passed else 'ไม่ผ่าน'
+        ws_az.cell(row=r, column=1).value  = n_data_rows + idx + 1   # A = ลำดับ
+        ws_az.cell(row=r, column=4).value  = month_be_str             # D = วันที่ (เดือน ปี)
+        ws_az.cell(row=r, column=8).value  = label                    # H = ตำแหน่ง/ชื่อรายงาน
+        ws_az.cell(row=r, column=14).value = result_text              # N = ผลKPI1
+        ws_az.cell(row=r, column=19).value = result_text              # S = ผลKPI2
+
+    # --- ALL_ZONE row 3 summary (N3 รวม 5 รายงานที่ผ่านด้วย) ---
+    ws_az.cell(row=3, column=9).value  = month_be_str               # I3 = ประจำเดือน
+    ws_az.cell(row=3, column=14).value = n_done + rpt_pass_count    # N3 = done + pass_reports
+    ws_az.cell(row=3, column=19).value = n_nd                       # S3 = ยังไม่แล้วเสร็จ
+
+    # --- ต่อท้าย 5 แถวรายงานใน area sheets (MTB/Z2/FZ/SAT1) ---
+    # col: C(3)=วันที่ G(7)=ชื่อรายงาน M(13)=ผลKPI1 R(18)=ผลKPI2
+    for area in areas:
+        ws_a = wb[area]
+        ac = area_cases[area]
+        ac_done = [c for c in ac if c.get('closeTime') or c.get('cancelled')]
+        ac_nd   = [c for c in ac if not c.get('closeTime') and not c.get('cancelled')]
+        n_ac = len(ac)
+        # row 3: I3=month, N3=done+pass_reports, S3=nd
+        ws_a.cell(row=3, column=9).value  = month_be_str
+        ws_a.cell(row=3, column=14).value = len(ac_done) + rpt_pass_count
+        ws_a.cell(row=3, column=19).value = len(ac_nd)
+        # ต่อท้าย 5 แถวรายงาน (col อ้างอิง area sheets: o=0 → col3=C, col7=G, col13=M, col18=R)
+        for idx, label in enumerate(report_labels):
+            r = 7 + n_ac + idx
+            passed = rpt_pass[idx]
+            result_text = 'ผ่าน' if passed else 'ไม่ผ่าน'
+            ws_a.cell(row=r, column=1).value  = n_ac + idx + 1   # A = ลำดับ
+            ws_a.cell(row=r, column=3).value  = month_be_str      # C = วันที่ (เดือน ปี)
+            ws_a.cell(row=r, column=7).value  = label             # G = ตำแหน่ง/ชื่อรายงาน
+            ws_a.cell(row=r, column=13).value = result_text       # M = ผลKPI1
+            ws_a.cell(row=r, column=18).value = result_text       # R = ผลKPI2
 
     # --- Month CM ---
-    # NOTE: ต้องเขียนที่ anchor (top-left) ของ merged cell เท่านั้น
     ws_mc = wb['Month CM']
-    ws_mc.cell(row=7,  column=5).value  = month_be_str  # E7 anchor of E7:H7
-    ws_mc.cell(row=13, column=8).value  = len(all_c)    # H13 anchor of H13:I13
-    ws_mc.cell(row=14, column=8).value  = len(all_d)    # H14 anchor of H14:I14
-    ws_mc.cell(row=15, column=8).value  = len(all_nd)   # H15 anchor of H15:I15
+    ws_mc.cell(row=7,  column=5).value = month_be_str          # E7 (anchor E7:H7)
+    ws_mc.cell(row=13, column=8).value = n_cases + 5           # H13 = total + 5 รายงาน
+    ws_mc.cell(row=14, column=8).value = n_done + rpt_pass_count + rpt_fail_count  # H14 = done + 5
+    ws_mc.cell(row=15, column=8).value = n_nd                  # H15 = ยังไม่แล้วเสร็จ (ไม่รวมรายงาน)
 
-    # Area rows — counts อยู่ที่ col M (13) ซึ่งเป็น anchor ของ M18:N18 ฯลฯ
-    # MTB=rows 18,19,20 | Z2=rows 21,22,23 | FZ=rows 24,25,26 | SAT1=rows 27,28,29
+    # Area rows M col (anchor M:N merged)
     for area, (r1, r2, r3) in {'MTB': (18, 19, 20), 'Z2': (21, 22, 23),
                                 'FZ': (24, 25, 26), 'SAT1': (27, 28, 29)}.items():
         ac = area_cases[area]
         ad = [c for c in ac if c.get('closeTime') or c.get('cancelled')]
-        ws_mc.cell(row=r1, column=13).value = len(ac)            # M = anchor of M:N = total
-        ws_mc.cell(row=r2, column=13).value = len(ad)            # M = done
-        ws_mc.cell(row=r3, column=13).value = len(ac) - len(ad)  # M = not done
+        ws_mc.cell(row=r1, column=13).value = len(ac)
+        ws_mc.cell(row=r2, column=13).value = len(ad)
+        ws_mc.cell(row=r3, column=13).value = len(ac) - len(ad)
 
-    # Rows 30-34: 5 report items — col Q (17) = ผ่าน / ไม่ผ่าน
+    # Rows 30-34: 5 report items — MN col (anchor col 13=M) = 1(ผ่าน) / 0(ไม่ผ่าน)
+    # col Q (17) = ผ่าน / ไม่ผ่าน text
     for idx, row in enumerate([30, 31, 32, 33, 34]):
-        passed = report_items[idx] if idx < len(report_items) else True
-        ws_mc.cell(row=row, column=17).value = 'ผ่าน' if passed else 'ไม่ผ่าน'
+        passed = rpt_pass[idx]
+        ws_mc.cell(row=row, column=13).value = 1 if passed else 0   # MN = 1/0
+        ws_mc.cell(row=row, column=17).value = 'ผ่าน' if passed else 'ไม่ผ่าน'  # Q
 
-    # KPI summary — anchor ที่ถูกต้อง (จากการตรวจ merged cells):
-    # B39:C39 merged → anchor col 2 (B); B41:C41 merged → anchor col 2 (B)
-    # KPI1: B39=pass count, E39=pass%, B41=fail count, E41=fail%
-    # KPI2: G39=pass count (col7 ไม่ถูก merge ใน KPI12), J39=pass%, G41=fail count, J41=fail%
+    # KPI rows — ต้องรวม 5 รายงาน ให้ BC39+BC41 = HI13 (= n_cases+5)
+    # spec: ถ้าผ่าน 3 ไม่ผ่าน 2 → BC39+3, BC41+2 / G39+3, G41+2 / L39+3, L41+2
     k1p = sum(1 for c in all_c if _kpi1_export(c) == 'pass')
     k1f = sum(1 for c in all_c if _kpi1_export(c) != 'pass')
     k2p = sum(1 for c in all_c if _kpi2_export(c) == 'pass')
     k2f = sum(1 for c in all_c if _kpi2_export(c) != 'pass')
-    k1t = (k1p + k1f) or 1
-    k2t = (k2p + k2f) or 1
-    ws_mc.cell(row=39, column=2).value  = k1p                        # B39 anchor of B39:C39
-    ws_mc.cell(row=39, column=5).value  = round(k1p / k1t * 100, 2)  # E39
-    ws_mc.cell(row=41, column=2).value  = k1f                        # B41 anchor of B41:C41
-    ws_mc.cell(row=41, column=5).value  = round(k1f / k1t * 100, 2)  # E41
-    ws_mc.cell(row=39, column=7).value  = k2p                        # G39
-    ws_mc.cell(row=39, column=10).value = round(k2p / k2t * 100, 2)  # J39
-    ws_mc.cell(row=41, column=7).value  = k2f                        # G41
-    ws_mc.cell(row=41, column=10).value = round(k2f / k2t * 100, 2)  # J41
+    k3p = sum(1 for c in all_c if _kpi3_export(c) == 'pass')
+    k3f = sum(1 for c in all_c if _kpi3_export(c) != 'pass')
+    # รวมรายงาน: ผ่าน → pass, ไม่ผ่าน → fail
+    k1p_tot = k1p + rpt_pass_count;  k1f_tot = k1f + rpt_fail_count
+    k2p_tot = k2p + rpt_pass_count;  k2f_tot = k2f + rpt_fail_count
+    k3p_tot = k3p + rpt_pass_count;  k3f_tot = k3f + rpt_fail_count
+    k1t = (k1p_tot + k1f_tot) or 1
+    k2t = (k2p_tot + k2f_tot) or 1
+    k3t = (k3p_tot + k3f_tot) or 1
+    # KPI1 (BC39:C39 merged → anchor col2=B)
+    ws_mc.cell(row=39, column=2).value  = k1p_tot
+    ws_mc.cell(row=39, column=5).value  = round(k1p_tot / k1t * 100, 2)
+    ws_mc.cell(row=41, column=2).value  = k1f_tot
+    ws_mc.cell(row=41, column=5).value  = round(k1f_tot / k1t * 100, 2)
+    # KPI2 (G39, J39, G41, J41)
+    ws_mc.cell(row=39, column=7).value  = k2p_tot
+    ws_mc.cell(row=39, column=10).value = round(k2p_tot / k2t * 100, 2)
+    ws_mc.cell(row=41, column=7).value  = k2f_tot
+    ws_mc.cell(row=41, column=10).value = round(k2f_tot / k2t * 100, 2)
+    # KPI3/SLA (L39, N39, L41, N41) — spec 1.5.2
+    ws_mc.cell(row=39, column=12).value = k3p_tot
+    ws_mc.cell(row=39, column=14).value = round(k3p_tot / k3t * 100, 2)
+    ws_mc.cell(row=41, column=12).value = k3f_tot
+    ws_mc.cell(row=41, column=14).value = round(k3f_tot / k3t * 100, 2)
 
     _add_logo_to_wb(wb, tmpl.read_bytes())
     out = io.BytesIO(); wb.save(out); out.seek(0)
