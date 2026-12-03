@@ -99,6 +99,7 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
   <button class="nav-btn" onclick="showPage('input',this)">บันทึกเคส</button>
   <button class="nav-btn" onclick="showPage('cases',this)">รายการเคส</button>
   <button class="nav-btn" onclick="showPage('summary',this)">สรุปรายเดือน</button>
+  <button class="nav-btn" onclick="showPage('yearly',this)">สรุปรายปี</button>
   <button class="nav-btn" onclick="showPage('pending',this)">ค้างดำเนินการ</button>
   <button class="nav-btn" onclick="showPage('sapclose',this)">ปิด SAP</button>
   <div style="margin-left:auto;display:flex;align-items:center;gap:4px;">
@@ -287,6 +288,21 @@ textarea.paste-box { width: 100%; height: 200px; font-family: 'Courier New', mon
   </div>
 </div>
 
+<!-- YEARLY SUMMARY -->
+<div id="page-yearly" class="page">
+  <div class="date-filter">
+    <label>ปี (พ.ศ.)</label>
+    <input type="number" id="yearly-year" min="2560" max="2580" placeholder="เช่น 2568"
+      style="width:100px;padding:6px 10px;border:1px solid #ccd4de;border-radius:6px;font-size:13px;font-family:inherit;"
+      oninput="renderYearly()">
+    <label>พื้นที่</label>
+    <select id="yearly-area" onchange="renderYearly()">
+      <option value="ALL">ทุกพื้นที่</option><option value="MTB">MTB</option><option value="Z2">Z2</option><option value="FZ">FZ</option><option value="SAT1">SAT1</option>
+    </select>
+  </div>
+  <div id="yearly-content"></div>
+</div>
+
 <!-- PENDING -->
 <div id="page-pending" class="page">
   <div class="date-filter">
@@ -469,6 +485,11 @@ function showPage(p, btn) {
     if(p==='dashboard') renderDashboard();
     if(p==='cases') renderCases();
     if(p==='summary') renderSummary();
+    if(p==='yearly') {
+      const yrInput = document.getElementById('yearly-year');
+      if(!yrInput.value) yrInput.value = new Date().getFullYear() + 543;
+      renderYearly();
+    }
     if(p==='pending') renderPending();
     if(p==='sapclose') renderSapClose();
   });
@@ -1139,6 +1160,88 @@ function renderSummary() {
   }
   html+='</div>';
   document.getElementById('summary-content').innerHTML=html;
+}
+
+// ─── YEARLY SUMMARY ───────────────────────────────────
+function renderYearly() {
+  const yearBE = parseInt(document.getElementById('yearly-year').value);
+  const area   = document.getElementById('yearly-area').value;
+  const el     = document.getElementById('yearly-content');
+  if(!yearBE) { el.innerHTML='<div class="no-data">ระบุปี พ.ศ.</div>'; return; }
+  const yearCE = yearBE - 543;
+  const yearStr = String(yearCE);
+  let cases = db.filter(c => c.date && c.date.startsWith(yearStr));
+  if(area !== 'ALL') cases = cases.filter(c => c.area === area);
+  if(!cases.length) { el.innerHTML='<div class="no-data">ไม่พบข้อมูลปี ' + yearBE + '</div>'; return; }
+
+  const total   = cases.length;
+  const done    = cases.filter(c => c.closeTime || c.cancelled).length;
+  const pending = cases.filter(c => !c.closeTime && !c.cancelled).length;
+  const k1p = cases.filter(c => kpi1Eff(c)==='pass').length, k1t = cases.filter(c => kpi1Eff(c)).length;
+  const k2p = cases.filter(c => kpi2Eff(c)==='pass').length, k2t = cases.filter(c => kpi2Eff(c)).length;
+  const k3p = cases.filter(c => c.kpi3==='pass' || c.cancelled).length, k3t = cases.filter(c => c.kpi3 || c.cancelled).length;
+  const thaiMonths = ['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+  let html = `<div class="card">
+  <div class="section-title">สรุปปี ${yearBE} — ${area==='ALL'?'ทุกพื้นที่':area}</div>
+  <div class="stats-grid" style="margin-bottom:14px;">
+    <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">งานทั้งหมด</div></div>
+    <div class="stat green"><div class="stat-num">${done}</div><div class="stat-label">เสร็จแล้ว</div></div>
+    <div class="stat orange"><div class="stat-num">${pending}</div><div class="stat-label">ยังไม่เสร็จ</div></div>
+    <div class="stat"><div class="stat-num">${pct(k1p,k1t)}%</div><div class="stat-label">KPI1 ผ่าน (${k1p}/${k1t})</div></div>
+    <div class="stat"><div class="stat-num">${pct(k2p,k2t)}%</div><div class="stat-label">KPI2 ผ่าน (${k2p}/${k2t})</div></div>
+    <div class="stat"><div class="stat-num">${pct(k3p,k3t)}%</div><div class="stat-label">KPI3 ผ่าน (${k3p}/${k3t})</div></div>
+  </div>`;
+
+  if(area === 'ALL') {
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
+    ['MTB','Z2','FZ','SAT1'].forEach(a => {
+      const ac = cases.filter(c => c.area===a);
+      const ad = ac.filter(c => c.closeTime || c.cancelled).length;
+      const ap = ac.filter(c => !c.closeTime && !c.cancelled).length;
+      const ak1p=ac.filter(c=>kpi1Eff(c)==='pass').length, ak1t=ac.filter(c=>kpi1Eff(c)).length;
+      const ak2p=ac.filter(c=>kpi2Eff(c)==='pass').length, ak2t=ac.filter(c=>kpi2Eff(c)).length;
+      const ak3p=ac.filter(c=>c.kpi3==='pass'||c.cancelled).length, ak3t=ac.filter(c=>c.kpi3||c.cancelled).length;
+      html += `<div class="card" style="margin:0;">
+        <div class="section-title" style="font-size:12px;">${a}</div>
+        <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span>ทั้งหมด <strong>${ac.length}</strong></span>
+          <span style="color:#1e7e4a;">เสร็จ <strong>${ad}</strong></span>
+          <span style="color:#d97706;">ค้าง <strong>${ap}</strong></span>
+        </div>
+        <div style="font-size:11px;display:flex;gap:8px;flex-wrap:wrap;color:#555;">
+          <span>KPI1: <strong>${pct(ak1p,ak1t)}%</strong></span>
+          <span>KPI2: <strong>${pct(ak2p,ak2t)}%</strong></span>
+          <span>KPI3: <strong>${pct(ak3p,ak3t)}%</strong></span>
+        </div></div>`;
+    });
+    html += '</div>';
+  }
+
+  // รายเดือน
+  html += `<div class="section-title">รายเดือน</div><div class="tbl-wrap"><table>
+  <thead><tr><th>เดือน</th><th>ทั้งหมด</th><th>เสร็จ</th><th>ค้าง</th><th>KPI1 ผ่าน</th><th>KPI2 ผ่าน</th><th>KPI3 ผ่าน</th></tr></thead>
+  <tbody>`;
+  for(let m=1; m<=12; m++) {
+    const mStr = yearStr + '-' + String(m).padStart(2,'0');
+    const mc = cases.filter(c => c.date && c.date.startsWith(mStr));
+    if(!mc.length) continue;
+    const md = mc.filter(c => c.closeTime || c.cancelled).length;
+    const mp = mc.filter(c => !c.closeTime && !c.cancelled).length;
+    const mk1p=mc.filter(c=>kpi1Eff(c)==='pass').length, mk1t=mc.filter(c=>kpi1Eff(c)).length;
+    const mk2p=mc.filter(c=>kpi2Eff(c)==='pass').length, mk2t=mc.filter(c=>kpi2Eff(c)).length;
+    const mk3p=mc.filter(c=>c.kpi3==='pass'||c.cancelled).length, mk3t=mc.filter(c=>c.kpi3||c.cancelled).length;
+    html += `<tr>
+      <td>${thaiMonths[m]} ${yearBE}</td>
+      <td>${mc.length}</td>
+      <td style="color:#1e7e4a;">${md}</td>
+      <td style="color:#d97706;">${mp}</td>
+      <td>${mk1p}/${mk1t} (${pct(mk1p,mk1t)}%)</td>
+      <td>${mk2p}/${mk2t} (${pct(mk2p,mk2t)}%)</td>
+      <td>${mk3p}/${mk3t} (${pct(mk3p,mk3t)}%)</td></tr>`;
+  }
+  html += '</tbody></table></div></div>';
+  el.innerHTML = html;
 }
 
 // ─── PENDING ──────────────────────────────────────────
