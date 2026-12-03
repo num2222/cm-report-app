@@ -814,6 +814,178 @@ def export_monthly():
     return send_file(out, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                      as_attachment=True, download_name=f'CM_Monthly_{month}.xlsx')
 
+@app.route('/api/export/monthly-kpi12', methods=['POST'])
+@login_required
+def export_monthly_kpi12():
+    from openpyxl import load_workbook
+    d         = request.get_json()
+    month     = d.get('month', '')
+    cases_all = d.get('cases', [])
+    # reportItems: list of 5 booleans (True=ผ่าน, False=ไม่ผ่าน)
+    report_items = d.get('reportItems', [True, True, True, True, True])
+    tmpl = Path('Template_Month_Report_KPI12.xlsx')
+    if not tmpl.exists():
+        return jsonify(error='ไม่พบ Template_Month_Report_KPI12.xlsx'), 500
+    wb = load_workbook(io.BytesIO(tmpl.read_bytes()))
+    yr, mo = month.split('-')
+    thai_months = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+                   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+    month_be_str = f"{thai_months[int(mo)]} {int(yr)+543}"  # e.g. "ธันวาคม 2568"
+    areas = ['MTB', 'Z2', 'FZ', 'SAT1']
+    area_cases = {}
+
+    def write_kpi12_rows(ws, cases, is_all_zone=False):
+        """เขียนข้อมูลลง KPI12 sheet (data เริ่ม row 7, 21 columns A-U)
+        ALL_ZONE columns:
+          A(1)=ลำดับ(global) B(2)=พื้นที่ C(3)=No.(per-area) D(4)=วันที่
+          E(5)=JobNo F(6)=SAPNo G(7)=เวลาแจ้ง H(8)=ตำแหน่ง I(9)=รายละเอียดงานแจ้ง
+          J(10)=KPINo K(11)=เวลามาตรฐาน L(12)=เวลาอนุมัติ M(13)=เวลาถึง N(14)=ผลKPI1
+          O(15)=รายละเอียดการดำเนินงาน P(16)=KPINo(KPI2) Q(17)=เวลามาตรฐาน(KPI2)
+          R(18)=เสร็จงาน S(19)=ผลKPI2 T(20)=หมายเหตุ U(21)=Bank
+        Area sheets (MTB/Z2/FZ/SAT1) — same layout แต่ไม่มี B=พื้นที่
+          offset: col C→B, D→C, ... (เลื่อน -1 จาก col 3 เป็นต้นไป)
+        """
+        from openpyxl.styles import Font, Alignment
+        data_font     = Font(name='TH SarabunPSK', size=12)
+        kpi_font      = Font(name='TH SarabunPSK', size=10, bold=False, color='000000')
+        center = Alignment(horizontal='center', vertical='center')
+        wrap   = Alignment(wrap_text=True, vertical='center')
+
+        def set_cell(ws, r, col, value, font=None, align=None):
+            cell = ws.cell(row=r, column=col, value=value)
+            cell.font      = font  or data_font
+            cell.alignment = align or Alignment(vertical='center')
+
+        def set_kpi_cell(ws, r, col, val):
+            sym = '✓' if val == 'pass' else ('✗' if val == 'fail' else '')
+            cell = ws.cell(row=r, column=col, value=sym)
+            cell.font      = kpi_font
+            cell.alignment = center
+
+        # offset: ALL_ZONE has B=พื้นที่ → data cols shift right by 1 from col 3
+        o = 1 if is_all_zone else 0
+        # track per-area running seq for C column
+        area_seq = {}
+
+        for i, c in enumerate(cases):
+            r = 7 + i
+            is_cancelled = c.get('cancelled', False)
+            close_date   = c.get('closeDate', '')
+            date_display = fmt_be(c.get('date', '')) if c.get('date') else ''
+            area         = c.get('area', '')
+            area_seq[area] = area_seq.get(area, 0) + 1
+            std = c.get('std', '')
+
+            set_cell(ws, r, 1, i + 1)                                          # A = global seq
+            if is_all_zone:
+                set_cell(ws, r, 2, area, align=center)                         # B = พื้นที่
+                set_cell(ws, r, 3, area_seq[area], align=center)               # C = per-area No.
+            else:
+                set_cell(ws, r, 2, i + 1, align=center)                        # B = No.
+            set_cell(ws, r, 4+o-1, date_display, align=center)                 # D/C = วันที่  (col 4 for ALL_ZONE, 3 for area)
+            set_cell(ws, r, 5+o-1, c.get('jobNo', ''))                         # E/D = JobNo
+            set_cell(ws, r, 6+o-1, c.get('sapNo', ''))                         # F/E = SAPNo
+            set_cell(ws, r, 7+o-1, c.get('notifyTime', ''), align=center)      # G/F = เวลาแจ้ง
+            set_cell(ws, r, 8+o-1, c.get('location', ''), align=wrap)          # H/G = ตำแหน่ง
+            set_cell(ws, r, 9+o-1, c.get('problem', ''), align=wrap)           # I/H = รายละเอียดงานแจ้ง
+            set_cell(ws, r, 10+o-1, c.get('kpiVal', ''), align=center)         # J/I = KPINo
+            set_cell(ws, r, 11+o-1, fmt_response_decimal(c.get('responseTime', '')), align=center)  # K/J = เวลามาตรฐาน
+            set_cell(ws, r, 12+o-1, c.get('approveTime', ''), align=center)    # L/K = เวลาอนุมัติ
+            set_cell(ws, r, 13+o-1, c.get('arriveTime', ''), align=center)     # M/L = เวลาถึง
+            set_cell(ws, r, 15+o-1, c.get('solution', ''), align=wrap)         # O/N = รายละเอียดการดำเนินงาน
+            set_cell(ws, r, 16+o-1, std, align=center)                         # P/O = KPINo(KPI2)
+            set_cell(ws, r, 17+o-1, STD_HOURS.get(std, ''), align=center)      # Q/P = เวลามาตรฐาน(KPI2)
+            set_cell(ws, r, 18+o-1, c.get('closeTime', ''), align=center)      # R/Q = เสร็จงาน
+
+            if is_cancelled:
+                set_kpi_cell(ws, r, 14+o-1, 'pass')   # N/M = ผลKPI1 ✓
+                set_kpi_cell(ws, r, 19+o-1, 'pass')   # S/R = ผลKPI2 ✓
+                set_cell(ws, r, 20+o-1, 'ยกเลิกใบงาน')  # T/S = หมายเหตุ
+            else:
+                set_kpi_cell(ws, r, 14+o-1, c.get('kpi1'))
+                set_kpi_cell(ws, r, 19+o-1, _kpi2_export(c))
+                obstacle = c.get('workObstacle', '')
+                remark_parts = []
+                if close_date and close_date != c.get('date', ''):
+                    remark_parts.append(f'ปิดงานวันที่ {fmt_be(close_date)}')
+                if obstacle:
+                    remark_parts.append(obstacle)
+                if remark_parts:
+                    set_cell(ws, r, 20+o-1, ' / '.join(remark_parts), align=wrap)
+
+            # U/T = Bank (col 21 for ALL_ZONE, 20 for area)
+            set_cell(ws, r, 21+o-1, c.get('bank', ''), align=center)
+
+    for area in areas:
+        cases = sorted([c for c in cases_all if c.get('area') == area],
+                       key=lambda c: (c.get('date', ''), _seq_num(c)))
+        area_cases[area] = cases
+        write_kpi12_rows(wb[area], cases, is_all_zone=False)
+
+    all_sorted = sorted([c for a in areas for c in area_cases[a]],
+                        key=lambda c: (c.get('date', ''), c.get('area', ''), _seq_num(c)))
+    write_kpi12_rows(wb['ALL_ZONE'], all_sorted, is_all_zone=True)
+
+    # --- ALL_ZONE row 3 summary ---
+    all_c  = all_sorted
+    all_d  = [c for c in all_c if c.get('closeTime') or c.get('cancelled')]
+    all_nd = [c for c in all_c if not c.get('closeTime') and not c.get('cancelled')]
+    ws_az = wb['ALL_ZONE']
+    ws_az.cell(row=3, column=9).value  = month_be_str   # I3 = ประจำเดือน
+    ws_az.cell(row=3, column=14).value = len(all_d)     # N3 = ดำเนินการแก้ไขเสร็จแล้ว
+    ws_az.cell(row=3, column=19).value = len(all_nd)    # S3 = ดำเนินการแก้ไขยังไม่แล้วเสร็จ
+
+    # --- Month CM ---
+    ws_mc = wb['Month CM']
+    ws_mc.cell(row=7, column=5).value  = month_be_str   # E7 (E7:H7 merged) = ประจำเดือน
+    ws_mc.cell(row=13, column=8).value = len(all_c)     # H13 (H13:I13 merged) = ปริมาณงานทั้งหมด
+    ws_mc.cell(row=14, column=8).value = len(all_d)     # H14 (H14:I14 merged) = เสร็จแล้ว
+    ws_mc.cell(row=15, column=8).value = len(all_nd)    # H15 (H15:I15 merged) = ยังไม่แล้วเสร็จ
+
+    # Area rows 18-29 (MTB=18-20, Z2=21-23, FZ=24-25, SAT1=27-29)
+    for area, (r1, r2, r3) in {'MTB': (18, 19, 20), 'Z2': (21, 22, 23),
+                                'FZ': (24, 25, 26), 'SAT1': (27, 28, 29)}.items():
+        ac = area_cases[area]
+        ad = [c for c in ac if c.get('closeTime') or c.get('cancelled')]
+        ws_mc.cell(row=r1, column=15).value = len(ac)         # O = total
+        ws_mc.cell(row=r2, column=15).value = len(ad)         # O = done
+        ws_mc.cell(row=r3, column=15).value = len(ac) - len(ad)  # O = not done
+
+    # Rows 30-34: 5 report items — col Q (17) = ผ่าน / ไม่ผ่าน
+    report_labels = [
+        'การจัดทำรายงานและส่งเอกสารประจำวันตามกำหนด',
+        'การจัดทำรายงานและส่งเอกสารประจำเดือนตามกำหนด',
+        'การจัดทำรายงานและส่งรายงานการประชุมตามกำหนด',
+        'การจัดทำรายงานและส่งรายงานตามผู้ว่าจ้างสั่งการ',
+        'รายงานวิเคราะห์หาสาเหตุปัญหา',
+    ]
+    for idx, row in enumerate([30, 31, 32, 33, 34]):
+        passed = report_items[idx] if idx < len(report_items) else True
+        ws_mc.cell(row=row, column=17).value = 'ผ่าน' if passed else 'ไม่ผ่าน'
+
+    # KPI summary rows 38-41 (only KPI1 and KPI2 for KPI12 template)
+    k1p = sum(1 for c in all_c if _kpi1_export(c) == 'pass')
+    k1f = sum(1 for c in all_c if _kpi1_export(c) != 'pass')
+    k2p = sum(1 for c in all_c if _kpi2_export(c) == 'pass')
+    k2f = sum(1 for c in all_c if _kpi2_export(c) != 'pass')
+    k1t = (k1p + k1f) or 1
+    k2t = (k2p + k2f) or 1
+    # KPI1: C39=pass, C41=fail, E39=pass%, E41=fail%
+    ws_mc.cell(row=39, column=3).value = k1p
+    ws_mc.cell(row=39, column=5).value = round(k1p / k1t * 100, 2)
+    ws_mc.cell(row=41, column=3).value = k1f
+    ws_mc.cell(row=41, column=5).value = round(k1f / k1t * 100, 2)
+    # KPI2: H39=pass, H41=fail, J39=pass%, J41=fail%
+    ws_mc.cell(row=39, column=8).value = k2p
+    ws_mc.cell(row=39, column=10).value = round(k2p / k2t * 100, 2)
+    ws_mc.cell(row=41, column=8).value = k2f
+    ws_mc.cell(row=41, column=10).value = round(k2f / k2t * 100, 2)
+
+    _add_logo_to_wb(wb, tmpl.read_bytes())
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    return send_file(out, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                     as_attachment=True, download_name=f'CM_Monthly_KPI12_{month}.xlsx')
+
 @app.route('/api/export/sap', methods=['POST'])
 @login_required
 def export_sap():
