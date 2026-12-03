@@ -845,7 +845,7 @@ def export_monthly_kpi12():
         """
         from openpyxl.styles import Font, Alignment
         data_font = Font(name='TH SarabunPSK', size=12)
-        kpi_font  = Font(name='TH SarabunPSK', size=10, bold=False, color='000000')
+        kpi_font  = Font(name='Wingdings 2', size=14)   # Wingdings 2 แสดง ✓/✗ ถูกต้อง
         center = Alignment(horizontal='center', vertical='center')
         wrap   = Alignment(wrap_text=True, vertical='center')
 
@@ -944,15 +944,19 @@ def export_monthly_kpi12():
         r = 7 + n_data_rows + idx
         passed = rpt_pass[idx]
         kpi_sym = '✓' if passed else '✗'
+        wg2 = Font(name='Wingdings 2', size=14)
+        center_align = Alignment(horizontal='center', vertical='center')
         ws_az.cell(row=r, column=1).value  = n_data_rows + idx + 1   # A = ลำดับ
         ws_az.cell(row=r, column=4).value  = month_be_str             # D = วันที่ (เดือน ปี)
         ws_az.cell(row=r, column=8).value  = label                    # H = ตำแหน่ง/ชื่อรายงาน
-        ws_az.cell(row=r, column=14).value = kpi_sym                  # N = ผลKPI1 ✓/✗
-        ws_az.cell(row=r, column=19).value = kpi_sym                  # S = ผลKPI2 ✓/✗
+        c14 = ws_az.cell(row=r, column=14, value=kpi_sym)             # N = ผลKPI1 ✓/✗
+        c14.font = wg2; c14.alignment = center_align
+        c19 = ws_az.cell(row=r, column=19, value=kpi_sym)             # S = ผลKPI2 ✓/✗
+        c19.font = wg2; c19.alignment = center_align
 
     # --- ALL_ZONE row 3 summary ---
     ws_az.cell(row=3, column=9).value  = month_be_str               # I3 = ประจำเดือน
-    ws_az.cell(row=3, column=14).value = n_done + rpt_pass_count    # N3 = done + pass_reports
+    ws_az.cell(row=3, column=14).value = n_cases + 5                # N3 = ทั้งหมด + 5 รายงาน
     ws_az.cell(row=3, column=19).value = n_nd                       # S3 = ยังไม่แล้วเสร็จ
 
     # --- Area sheets: row 3 summary เท่านั้น (ไม่ต่อท้าย 5 แถว) ---
